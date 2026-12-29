@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>様々なイベントスケジュール告知サイト</title>
+<style>
+:root{--bg:#07122b;--card:#0e1f42;--line:#24406f;--text:#eaf6ff;--sub:#9db6d6;--a:#22e4ff;--b:#6c8cff;--gold:#ffd45a;--on:#04101f}
+[data-theme=brain]{--bg:#17032b;--card:#260a45;--line:#54258a;--text:#f6eaff;--sub:#c3a3e6;--a:#a8ff1a;--b:#c933ff}
+[data-theme=galaxy]{--bg:#030208;--card:#110b1f;--line:#38234f;--text:#fdf3ff;--sub:#b8a5cb;--a:#ff3fbf;--b:#ffc247}
+[data-theme=inferno]{--bg:#190403;--card:#2d0a06;--line:#6d2012;--text:#fff0e8;--sub:#e0ab98;--a:#ff7a18;--b:#ff2442}
+[data-theme=day]{--bg:#eef7ff;--card:#fff;--line:#bfdaf2;--text:#0c2340;--sub:#4a6584;--a:#0673c4;--b:#38a9ee;--gold:#9a6500;--on:#fff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;line-height:1.6;min-height:100vh;overflow-x:hidden}
+[data-theme=brain] body{background-image:linear-gradient(#a8ff1a14 1px,transparent 1px),linear-gradient(90deg,#a8ff1a14 1px,transparent 1px);background-size:42px 42px}
+[data-theme=galaxy] body{background-image:radial-gradient(ellipse at 15% 20%,#6b146655,transparent 55%),radial-gradient(ellipse at 85% 75%,#7a4d1044,transparent 50%)}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#bg{z-index:0}#fx{z-index:40}
+.wrap{position:relative;z-index:1;max-width:920px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(1.15rem,4vw,1.7rem);font-weight:900}
+.tools,.tabs,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;font-size:.88rem;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--a)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+button.on{background:var(--a);color:var(--on);border-color:var(--a);font-weight:700}
+.tz{color:var(--sub);font-size:.82rem;margin:4px 0 12px}
+.tabs{border-bottom:2px solid var(--line);padding-bottom:10px;margin-bottom:16px}
+.code{border:2px dashed var(--a);border-radius:14px;padding:14px;text-align:center;background:var(--card)}
+.code strong{display:block;font-size:clamp(1.8rem,9vw,3.4rem);letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--a)}
+.notice{position:relative;margin-top:14px;padding:14px 48px 14px 16px;border-radius:12px;color:#fff;background:linear-gradient(120deg,#a80020,#b84300);border:2px solid #ff6a3d;box-shadow:0 0 18px #ff3d2e88}
+.notice.info{background:linear-gradient(120deg,#005a78,#1747a6);border-color:#4fdcff;box-shadow:0 0 18px #22c8ff66}
+.notice p{white-space:pre-line;font-size:.92rem}
+.notice button{position:absolute;top:8px;right:8px;background:#0005;color:#fff;border-color:#fff8;padding:2px 10px}
+.tag.urgent{background:linear-gradient(90deg,#e4002b,#e85d00);color:#fff;border-color:#ff7a45;box-shadow:0 0 10px #ff3d2e;font-weight:800}
+.note{font-size:.8rem;opacity:.8}
+button.time{background:none;border:0;padding:2px 0;text-align:left;font-size:1rem;text-decoration:underline dotted;text-underline-offset:4px}
+button.time:empty{display:none}
+button.time small{color:var(--a)}
+#infoBody{white-space:pre-line;margin:12px 0}
+#info{max-height:85vh;overflow:auto}
+.hero{text-align:center;padding:26px 8px}
+#cd{font-size:clamp(1.7rem,8vw,3.6rem);font-weight:900;font-variant-numeric:tabular-nums;display:inline-block}
+h2{font-size:1.05rem;margin:8px 0}
+.ev{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--a);border-radius:10px;padding:12px 14px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.ev.gold{border:2px solid var(--gold);box-shadow:0 0 22px #ffc40055;background:linear-gradient(120deg,#ffc40033,var(--card) 60%)}
+.ev.end{opacity:.42;filter:grayscale(.8)}
+.ev h3{font-size:1rem}
+.time{font-weight:700;font-variant-numeric:tabular-nums}
+.left{color:var(--a);font-size:.9rem}
+.tag{display:inline-block;font-size:.72rem;border:1px solid var(--b);border-radius:99px;padding:0 8px;margin-left:6px}
+#liveBox{border:2px solid #ff3b3b;border-radius:14px;background:#ff1e3c26;padding:14px;margin-bottom:20px;animation:livePulse 1.6s infinite}
+#liveName{font-size:clamp(1.3rem,6vw,2.2rem);font-weight:900}
+#liveLeft{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:6px}
+@keyframes livePulse{50%{box-shadow:0 0 28px #ff3b3bcc}}
+.ev.live{border:2px solid #ff3b3b;box-shadow:0 0 18px #ff3b3b77}
+.ev.live .left{color:#ff4d4d;font-weight:800}
+.log{background:var(--card);border-radius:10px;padding:16px 20px;margin-bottom:10px}
+.log ul{padding-left:1.2em}
+dialog{margin:auto;width:min(92vw,420px);background:var(--card);color:var(--text);border:1px solid var(--a);border-radius:14px;padding:18px}
+dialog::backdrop{background:#0009}
+dialog label{display:flex;justify-content:space-between;gap:10px;margin:12px 0}
+dialog .row{margin:10px 0}
+#aura{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:radial-gradient(circle at 0 0,var(--a),transparent 38%),radial-gradient(circle at 100% 0,var(--b),transparent 38%),radial-gradient(circle at 0 100%,var(--b),transparent 38%),radial-gradient(circle at 100% 100%,var(--a),transparent 38%)}
+.p1 #aura,.p2 #aura,.p3 #aura{animation:aura 1.8s ease-in-out infinite}
+.p2 #aura{animation-duration:.8s}
+.p1 #cd,.p2 #cd,.p3 #cd{color:var(--gold);text-shadow:0 0 24px #ffb300;animation:beat 1s infinite}
+@keyframes aura{50%{opacity:.45}}
+@keyframes beat{15%{transform:scale(1.14)}35%{transform:scale(1.04)}}
+#big,#banner{position:fixed;inset:0;z-index:50;display:none;place-items:center;pointer-events:none;text-align:center}
+#big span{font-size:min(55vw,55vh);font-weight:900;color:#fff;text-shadow:0 0 30px var(--a),0 0 80px var(--b),0 6px 0 var(--b);animation:zoom .95s ease-out both}
+#big i{position:absolute;width:30vmin;height:30vmin;border:6px solid var(--a);border-radius:50%;animation:wave .9s ease-out both}
+#big>*{grid-area:1/1}
+@keyframes zoom{0%{transform:scale(3);opacity:0}25%{transform:scale(.9);opacity:1}100%{transform:scale(1);opacity:.35}}
+@keyframes wave{to{transform:scale(5);opacity:0}}
+#banner div{pointer-events:auto;cursor:pointer;background:linear-gradient(120deg,#ff2d87,#ff9d00,#ffe14d);color:#1b0626;font-size:clamp(1.8rem,8vw,4rem);font-weight:900;padding:24px 32px;border-radius:20px;border:4px solid #fff;box-shadow:0 0 70px #ffb300;animation:pop .7s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes pop{from{transform:scale(0) rotate(-12deg)}}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;width:min(92vw,440px);background:var(--a);color:var(--on);font-weight:700;border-radius:10px;padding:12px;text-align:center;display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}#aura{display:none}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas><div id="aura"></div><canvas id="fx"></canvas>
+<div class="wrap">
+  <header>
+    <h1 data-i="title"></h1>
+    <div class="tools">
+      <button id="ja">日本語</button><button id="en">English</button>
+      <select id="theme" aria-label="Theme">
+        <option value="winter">❄️ Cyber Winter</option><option value="brain">🧠 Brainrot Chaos</option>
+        <option value="galaxy">🌌 Cosmic Galaxy</option><option value="inferno">🔥 Inferno Overdrive</option>
+        <option value="day">☀️ Daylight Clean</option>
+      </select>
+      <button id="open" data-i="settings"></button>
+    </div>
+  </header>
+  <p class="tz" id="tz"></p>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="mapView">
+    <section class="code"><span data-i="code"></span><strong id="code"></strong><button id="copyCode" data-i="copyCode"></button></section>
+    <section class="notice" id="notice" role="status" hidden><button id="closeNotice" aria-label="Close">×</button><strong id="noticeTitle"></strong><p id="noticeBody"></p></section>
+    <section class="hero"><div id="liveBox" hidden><div id="liveName"></div><div id="liveLeft"></div><button id="liveDetail" data-i="detail"></button></div><div id="nextName"></div><div id="cd"></div><button id="nextTime" class="time"></button></section>
+    <div class="row" style="justify-content:space-between"><h2 data-i="schedule"></h2><button id="copyAll" data-i="copyAll"></button></div>
+    <div id="list"></div>
+  </main>
+  <main id="logView" hidden></main>
+</div>
+<dialog id="dlg">
+  <h2 data-i="settings"></h2>
+  <label><span data-i="sound"></span><input type="checkbox" id="sound"></label>
+  <label><span data-i="notify"></span><select id="lead"></select></label>
+  <p class="tz" data-i="note"></p>
+  <h2 data-i="test"></h2>
+  <div class="row"><button data-test="300" data-i="t5"></button><button data-test="60" data-i="t1"></button><button data-test="10" data-i="t10"></button><button data-test="0" data-i="stop"></button></div>
+  <form method="dialog" class="row"><button data-i="close"></button></form>
+</dialog>
+<dialog id="info">
+  <h2 id="infoTitle"></h2><p class="time" id="infoTime"></p><p class="tz" id="infoJst"></p><p id="infoBody"></p>
+  <form method="dialog" class="row"><button data-i="close"></button></form>
+</dialog>
+<div id="big"></div><div id="banner"></div><div id="toast" role="alert"></div>
+
+<script>
+/* ===== 編集するのはこのブロックだけ（DATA-START〜ENDはJSON形式） ===== */
+const DATA = /*DATA-START*/{
+  "liveMinutes": 60,
+  "names": {
+    "admin": [ "アドミンイベント", "Admin Event" ],
+    "countdown": [ "カウントダウンイベント", "Countdown Event" ],
+    "weekend": [ "冬休み土日追加イベント", "Winter Weekend Extra Event" ],
+    "sample": [ "サンプルイベント", "Sample Event" ]
+  },
+  "tags": {
+    "rerun": [ "再放送", "Rerun" ],
+    "normal": [ "通常", "Regular" ],
+    "countdown": [ "カウントダウン", "Countdown" ],
+    "half": [ "半年記念", "Half-Anniversary" ],
+    "weekend": [ "土日追加", "Weekend" ],
+    "tbd": [ "内容未定", "TBD" ],
+    "global": [ "海外時間用", "Global" ],
+    "sample": [ "サンプル", "Sample" ],
+    "urgent": [ "緊急追加", "Urgent" ]
+  },
+  "maps": [
+    {
+      "id": "brainrot",
+      "name": [ "GROW THE BRAINROT", "GROW THE BRAINROT" ],
+      "code": "0017-2877-1308",
+      "weekly": [
+        [ 1, 22, 0, "admin", "normal" ],
+        [ 3, 18, 0, "admin", "rerun" ],
+        [ 5, 22, 0, "admin", "normal" ],
+        [ 0, 3, 0, "admin", "global" ]
+      ],
+      "specials": [
+        { "t": 1798462800, "type": "admin" },
+        {
+          "t": 1798534800,
+          "type": "admin",
+          "tag": "urgent",
+          "note": [ "※12/28と同内容（v283修正対応）", "*Same content as Dec 28 (v283 fix)" ],
+          "detail": [
+            "【緊急追加の理由】\nタイマー設定ミス（v282）があったため、修正版（v283）の対応として開催します。\n\n【内容】\n12月28日(月)のアドミンイベントと同じです。\n\n【お詫び】\n1月登場予定だった新キャラクター「🌌 銀河要塞 アークマンタ」が、12月30日(水)に合成マシンへ先行追加されます。",
+            "[Why this event was added]\nThere was a timer setting error (v282), so this event is held as part of the fix (v283).\n\n[Content]\nSame as the Admin Event on Mon, Dec 28.\n\n[Apology bonus]\nThe January character \"🌌 Galactic Fortress Arcmanta\" will be added early to the Fusion Machine on Wed, Dec 30."
+          ]
+        },
+        { "t": 1798621200, "type": "admin", "tag": "rerun" },
+        { "t": 1798725600, "type": "countdown", "tag": "countdown" },
+        { "t": 1798808400, "type": "admin", "tag": "half", "gold": true },
+        { "t": 1798880400, "type": "weekend", "tag": "weekend" },
+        { "t": 1798912800, "type": "admin", "tag": "global" },
+        { "t": 1798966800, "type": "weekend", "tag": "rerun" },
+        { "t": 1799067600, "type": "admin" },
+        { "t": 1799226000, "type": "admin", "tag": "rerun" },
+        { "t": 1799413200, "type": "admin" },
+        { "t": 1799485200, "type": "weekend", "tag": "tbd" },
+        { "t": 1799517600, "type": "admin", "tag": "global" },
+        { "t": 1799571600, "type": "weekend", "tag": "tbd" },
+        { "t": 1799672400, "type": "admin", "tag": "tbd" }
+      ],
+      "notice": {
+        "active": true,
+        "type": "urgent",
+        "title": [
+          "🚨 【重要】12月29日(火) 18:00～ アドミンイベント緊急開催！",
+          "🚨 [URGENT] Extra Admin Event Today (Dec 29) at 18:00 JST!"
+        ],
+        "body": [ "タイマー設定ミス（v282）の修正（v283）に伴い、本日18:00よりアドミンイベントを開催します（※内容は12/28と同じ）。さらに、お詫びとして1月登場予定だった新キャラクター「🌌 銀河要塞 アークマンタ」が明日合成マシンに先行追加されます！", "Due to a timer fix (v283 for v282 issue), an extra Admin Event will take place today at 18:00 JST (same content as Dec 28). Plus, as an apology bonus, the upcoming January character \"🌌 Galactic Fortress Arcmanta\" will be added early to the Fusion Machine tomorrow!" ],
+        "until": 1798534800
+      }
+    },
+    {
+      "id": "map2",
+      "name": [ "COMING SOON / MAP 2", "COMING SOON / MAP 2" ],
+      "code": "0000-0000-0000",
+      "weekly": [],
+      "specials": [],
+      "notice": {
+        "active": false,
+        "type": "info",
+        "title": [ "", "" ],
+        "body": [ "", "" ]
+      }
+    }
+  ],
+  "log": [
+    {
+      "v": "v1.0.6",
+      "date": "2026-12-29",
+      "ja": [ "お知らせバナーに表示期限を追加（緊急開催のお知らせは開催開始で自動的に非表示）" ],
+      "en": [ "Notices can now expire (the urgent notice hides once the event starts)" ]
+    },
+    {
+      "v": "v1.0.5",
+      "date": "2026-12-29",
+      "ja": [ "開催中（開始から1時間）のイベントを大きく表示し、終了までの残り時間を追加" ],
+      "en": [ "Live events (first hour) are now highlighted with time remaining" ]
+    },
+    {
+      "v": "v1.0.4",
+      "date": "2026-12-29",
+      "ja": [ "Android版Chromeでの端末通知に対応（sw.jsを追加）" ],
+      "en": [ "Added device notifications for Chrome on Android (new sw.js)" ]
+    },
+    {
+      "v": "v1.0.3",
+      "date": "2026-12-29",
+      "ja": [ "MAP 2のサンプル予定をすべて削除" ],
+      "en": [ "Removed all sample events from MAP 2" ]
+    },
+    {
+      "v": "v1.0.2",
+      "date": "2026-12-29",
+      "ja": [ "イベントの日時を押すと詳細が表示されるように変更", "緊急追加イベントに追加の理由などを掲載" ],
+      "en": [ "Tap an event time to see its details", "Added the reason and details for the urgent event" ]
+    },
+    {
+      "v": "v1.0.1",
+      "date": "2026-12-29",
+      "ja": [ "12月29日(火) 18:00の緊急アドミンイベントを追加", "マップ別の緊急お知らせバナー機能を実装（設定データからON/OFF・編集可能）" ],
+      "en": [ "Added urgent Admin Event on Tue, Dec 29 at 18:00 JST", "Added per-map urgent notice banner (configurable via data block)" ]
+    },
+    {
+      "v": "v1.1.0",
+      "date": "2026-12-28",
+      "ja": [ "マップやイベントを追加しやすいように、データを1か所にまとめました" ],
+      "en": [ "Moved all data into one block so maps and events are easier to add" ]
+    },
+    {
+      "v": "v1.0.0",
+      "date": "2026-12-28",
+      "ja": [ "サイトを公開", "マップ別タブ、マップコードのコピー", "冬休み特別スケジュール（14件）と毎週の通常スケジュール自動生成（前後3時間の重複は特別イベントを優先）", "現地時間の自動変換、カウントダウン、Discordタイムスタンプコピー", "日本語 / English 切り替え、5種類のテーマ", "3段階のカウントダウン演出、効果音、事前通知、演出テスト" ],
+      "en": [ "Site launched", "Map tabs and island code copy", "Winter break schedule (14 events) plus auto-generated weekly events (special events win within 3 hours)", "Local time conversion, countdowns, Discord timestamp copy", "Japanese / English switch and 5 themes", "3-stage countdown effects, sound, reminders and effect tests" ]
+    }
+  ]
+}/*DATA-END*/;
+const {liveMinutes:LIVE_MINUTES, names:NAMES, tags:TAGS, maps:MAPS, log:CHANGELOG} = DATA;
+const ev = (t,type,tag,gold) => ({t,type,tag,gold});
+/* ===== ここまで ===== */
+
+const UI = {
+ detail:["詳細","Details"], noDetail:["このイベントの詳細はまだありません。","No details for this event yet."],
+ title:["様々なイベントスケジュール告知サイト","Various Event Schedule Hub"],
+ settings:["⚙️ 設定","⚙️ Settings"], code:["マップコード（Island Code）","Island Code"],
+ copyCode:["コードをコピー","Copy code"], schedule:["スケジュール","Schedule"],
+ copyAll:["今後の全予定をコピー","Copy all upcoming"], copyTs:["Discord用コピー","Copy for Discord"],
+ copied:["コピーしました","Copied"], failed:["コピーできませんでした","Copy failed"],
+ log:["更新ログ","Update Log"], sound:["効果音","Sound effects"], notify:["事前通知","Reminder"],
+ note:["通知はこのページを開いている間だけ届きます。表示中のマップが対象です。","Reminders work only while this page is open, for the selected map."],
+ test:["演出テスト","Effect test"], t5:["残り5分テスト","5 min test"], t1:["残り1分テスト","1 min test"],
+ t10:["残り10秒テスト","10 sec test"], stop:["テスト終了","Stop test"], close:["閉じる","Close"],
+ ended:["終了しました","Ended"], live:["開催中","Live now"], next:["次のイベント","Next event"],
+ none:["予定はありません","No upcoming events"], started:["イベント開始！","EVENT STARTED!"]
+};
+const $ = s => document.querySelector(s);
+const load = (k,d) => { try { return localStorage.getItem(k) ?? d } catch { return d } };
+const save = (k,v) => { try { localStorage.setItem(k,v) } catch {} };
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+let lang = load("lang","ja"), mapId = MAPS[0].id, view = mapId, lead = +load("lead",0);
+let test = null, target = null, phase = 0, lastSec = null, listKey = "";
+const L = () => lang === "ja" ? 0 : 1;
+const T = k => UI[k][L()];
+const curMap = () => MAPS.find(m => m.id === mapId);
+const fmt = t => new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US",
+  {year:"numeric",month:"short",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",timeZone:TZ}).format(t*1000);
+
+function events(map){
+  const JST = 32400, DAY = 86400, now = Date.now()/1000, list = [...map.specials];
+  const first = Math.floor((now+JST)/DAY) - 1;
+  for (let d = first; d <= first+29; d++) {
+    for (const [dow,h,m,type,tag] of map.weekly) {
+      if ((d+4)%7 !== dow) continue;
+      const t = d*DAY + h*3600 + m*60 - JST;
+      if (t < now-DAY || t > now+28*DAY) continue;
+      if (!map.specials.some(s => Math.abs(s.t-t) <= 10800)) list.push(ev(t,type,tag));
+    }
+  }
+  const over = e => now >= e.t + LIVE_MINUTES*60;
+  return list.sort((a,b) => over(a)-over(b) || a.t-b.t);
+}
+function left(sec, withSec){
+  const d = Math.floor(sec/86400), h = Math.floor(sec%86400/3600), m = Math.floor(sec%3600/60), s = sec%60;
+  if (lang === "ja") return `あと${d}日${h}時間${m}分` + (withSec ? `${s}秒` : "");
+  return `${d}d ${h}h ${m}m` + (withSec ? ` ${s}s` : "") + " left";
+}
+const isLive = t => { const d = Date.now()/1000 - t; return d >= 0 && d < LIVE_MINUTES*60 };
+function liveLeft(t){
+  const s = Math.ceil(t + LIVE_MINUTES*60 - Date.now()/1000), m = Math.floor(s/60), sec = s%60;
+  return lang === "ja" ? `終了まであと${m}分${sec}秒` : `Ends in ${m}m ${sec}s`;
+}
+function status(t){
+  const diff = t - Date.now()/1000;
+  if (diff > 0) return left(Math.ceil(diff));
+  return isLive(t) ? `🔴 ${T("live")} · ${liveLeft(t)}` : T("ended");
+}
+const label = e => NAMES[e.type][L()] + (e.tag ? ` [${TAGS[e.tag][L()]}]` : "");
+const stamp = t => `<t:${t}:F> / <t:${t}:R>`;
+
+async function copy(text){
+  let ok = true;
+  try { await navigator.clipboard.writeText(text) }
+  catch {
+    const a = document.createElement("textarea"); a.value = text; document.body.append(a); a.select();
+    ok = document.execCommand("copy"); a.remove();
+  }
+  toast(T(ok ? "copied" : "failed"), 1800);
+}
+let toastTimer;
+function toast(msg, ms=8000){
+  const el = $("#toast"); el.textContent = msg; el.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = "none", ms);
+}
+
+function showInfo(t){
+  const e = events(curMap()).find(x => x.t === t) || curMap().specials.find(x => x.t === t);
+  if (!e) return;
+  $("#infoTitle").textContent = label(e);
+  $("#infoTime").textContent = fmt(e.t);
+  $("#infoJst").textContent = (lang === "ja" ? "日本時間: " : "Japan time: ") + new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US",
+    {month:"short",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Tokyo"}).format(e.t*1000);
+  $("#infoBody").textContent = e.detail?.[L()] || e.note?.[L()] || T("noDetail");
+  $("#info").showModal();
+}
+
+function renderList(){
+  const list = events(curMap()), now = Date.now()/1000;
+  const key = lang + mapId + list.map(e => e.t + (now >= e.t+LIVE_MINUTES*60 ? "x" : "")).join();
+  if (key !== listKey) {
+    listKey = key;
+    $("#list").innerHTML = list.map(e => `<article class="ev${e.gold?" gold":""}" data-t="${e.t}">
+      <div><h3>${e.gold?"👑 ":""}${NAMES[e.type][L()]}${e.tag?`<span class="tag${e.tag==="urgent"?" urgent":""}">${TAGS[e.tag][L()]}</span>`:""}</h3>
+      <button class="time" data-detail="${e.t}">${fmt(e.t)} <small>ⓘ ${T("detail")}</small></button>${e.note?`<div class="note">${e.note[L()]}</div>`:""}<div class="left"></div></div>
+      <button data-copy="${e.t}">📋 ${T("copyTs")}</button></article>`).join("");
+  }
+  document.querySelectorAll(".ev").forEach(el => {
+    el.querySelector(".left").textContent = status(+el.dataset.t);
+    el.classList.toggle("live", isLive(+el.dataset.t));
+    el.classList.toggle("end", now >= +el.dataset.t + LIVE_MINUTES*60);
+  });
+}
+
+const closedNotices = new Set(); // 再読み込みすると再表示されます
+const isExpired = n => !!n?.until && Date.now()/1000 >= n.until;
+function renderNotice(){
+  const n = curMap().notice, title = n?.title?.[L()];
+  $("#notice").hidden = !n?.active || isExpired(n) || !title || closedNotices.has(mapId);
+  $("#notice").classList.toggle("info", n?.type === "info");
+  $("#noticeTitle").textContent = title || "";
+  $("#noticeBody").textContent = n?.body?.[L()] || "";
+}
+
+function render(){
+  renderNotice();
+  document.documentElement.lang = lang;
+  document.title = T("title");
+  document.querySelectorAll("[data-i]").forEach(el => el.textContent = T(el.dataset.i));
+  $("#ja").classList.toggle("on", lang === "ja"); $("#en").classList.toggle("on", lang === "en");
+  $("#tz").textContent = (lang === "ja" ? "表示中のタイムゾーン: " : "Your time zone: ") + TZ;
+  $("#tabs").innerHTML = [...MAPS.map(m => [m.id, m.name[L()]]), ["log", T("log")]]
+    .map(([id,n]) => `<button data-tab="${id}" class="${view===id?"on":""}">${n}</button>`).join("");
+  $("#mapView").hidden = view === "log"; $("#logView").hidden = view !== "log";
+  $("#code").textContent = curMap().code;
+  $("#logView").innerHTML = CHANGELOG.map(c => `<section class="log"><h2>${c.v} (${c.date})</h2><ul>${c[lang].map(x => `<li>${x}</li>`).join("")}</ul></section>`).join("");
+  $("#lead").innerHTML = [0,1,3,5,10,15,30].map(n =>
+    `<option value="${n}">${n ? (lang==="ja" ? n+"分前" : n+" min before") : "OFF"}</option>`).join("");
+  $("#lead").value = lead;
+  renderList(); tick();
+}
+
+/* ===== サウンド（Web Audio） ===== */
+let ac = null;
+function tone(freq, start=0, dur=.15, type="square", vol=.12){
+  if (!ac || !$("#sound").checked) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + start;
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+}
+const sfx = {
+  p1: () => [392,523,659,784].forEach((f,i) => tone(f, i*.14, .5, "sine", .2)),
+  p2: () => [0,1,2,3,4,5].forEach(i => tone(i%2 ? 660 : 990, i*.18)),
+  beep: s => tone(s <= 3 ? 1320 : 880, 0, .2),
+  fanfare: () => [[523,0],[659,.15],[784,.3]].forEach(([f,d]) => tone(f,d,.2,"sawtooth"))
+    || [523,659,784,1047].forEach(f => tone(f,.5,1.8,"sawtooth",.07))
+};
+
+/* ===== カウントダウン・演出・通知 ===== */
+const notified = new Set();
+const swReady = "serviceWorker" in navigator
+  ? navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(() => null)
+  : Promise.resolve(null);
+async function notify(body){
+  try {
+    if (Notification.permission !== "granted") return;
+    const reg = await swReady;
+    if (reg) await reg.showNotification(T("title"), {body});
+    else new Notification(T("title"), {body});
+  } catch {}
+}
+function setPhase(p){
+  if (p === phase) return;
+  phase = p;
+  document.body.classList.remove("p1","p2","p3");
+  if (p) document.body.classList.add("p"+p);
+  if (p === 1) sfx.p1();
+  if (p === 2) sfx.p2();
+  if (p !== 3) $("#big").style.display = "none";
+}
+function celebrate(){
+  setPhase(0); sfx.fanfare();
+  const b = $("#banner");
+  b.innerHTML = `<div>🎉 ${T("started")} 🎉</div>`; b.style.display = "grid";
+  clearTimeout(b.timer); b.timer = setTimeout(() => b.style.display = "none", 8000);
+  confetti();
+}
+function tick(){
+  const now = Date.now();
+  if (target && now >= target.ms) {
+    if (now - target.ms < 5000) celebrate();
+    if (target.test) test = null;
+    target = null;
+  }
+  const all = events(curMap()), on = all.find(e => isLive(e.t));
+  $("#liveBox").hidden = !on;
+  if (on) {
+    $("#liveName").textContent = `🔴 ${T("live")}: ${label(on)}`;
+    $("#liveLeft").textContent = liveLeft(on.t);
+    $("#liveDetail").dataset.detail = on.t;
+  }
+  const next = all.filter(e => e.t*1000 > now).sort((a,b) => a.t-b.t)[0];
+  target = test || (next ? {ms:next.t*1000, e:next} : null);
+  const sec = target ? Math.ceil((target.ms-now)/1000) : Infinity;
+  $("#nextName").textContent = !target ? T("none") : target.test ? "TEST" : `${T("next")}: ${label(target.e)}`;
+  $("#cd").textContent = target ? left(sec, true) : "";
+  $("#nextTime").textContent = target && !target.test ? fmt(target.e.t) + " ⓘ" : "";
+  $("#nextTime").dataset.detail = target && !target.test ? target.e.t : "";
+  setPhase(sec <= 10 ? 3 : sec <= 60 ? 2 : sec <= 300 ? 1 : 0);
+  if (phase === 3 && sec !== lastSec) {
+    $("#big").innerHTML = `<i></i><span>${sec}</span>`; $("#big").style.display = "grid"; sfx.beep(sec);
+  }
+  lastSec = sec;
+  if (lead && target && !target.test && sec <= lead*60) {
+    const key = mapId + target.e.t + "-" + lead;
+    if (!notified.has(key)) {
+      notified.add(key);
+      const min = Math.ceil(sec/60);
+      const msg = `🔔 ${curMap().name[L()]}: ${label(target.e)} ` + (lang==="ja" ? `開始まで約${min}分` : `starts in about ${min} min`);
+      toast(msg);
+      notify(msg);
+    }
+  }
+}
+
+/* ===== 背景と紙吹雪 ===== */
+const bg = $("#bg"), fx = $("#fx"), bx = bg.getContext("2d"), cx = fx.getContext("2d");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const R = (a,b) => a + Math.random()*(b-a);
+let W, H, dots = [], bits = [];
+function resize(){
+  W = bg.width = fx.width = innerWidth; H = bg.height = fx.height = innerHeight;
+  dots = Array.from({length: Math.min(110, W/9)}, () => ({x:R(0,W), y:R(0,H), r:R(1,4), v:R(.3,1.3), a:R(0,6)}));
+}
+function confetti(){
+  if (calm) return;
+  const colors = ["#ff2d87","#ffe14d","#22e4ff","#a8ff1a","#ff7a18","#fff"];
+  const add = (x,y,vx,vy,life) => bits.push({x,y,vx,vy,life,c:colors[bits.length%6],s:R(3,9)});
+  for (let i=0; i<260; i++) add(R(0,W), R(-H*.5,0), R(-2,2), R(1,6), R(180,320));
+  for (let k=0; k<6; k++) setTimeout(() => {
+    const x = R(W*.15,W*.85), y = R(H*.15,H*.6);
+    for (let i=0; i<70; i++) { const a = i/70*6.283, v = R(2,8); add(x,y,Math.cos(a)*v,Math.sin(a)*v,R(50,100)) }
+  }, k*450);
+}
+function frame(){
+  const th = document.documentElement.dataset.theme, speed = phase >= 2 ? 3 : 1;
+  bx.clearRect(0,0,W,H); cx.clearRect(0,0,W,H);
+  if (!calm) for (const d of dots) {
+    d.a += .02*speed;
+    const up = th === "inferno" || th === "day";
+    d.y += (up ? -d.v : th === "galaxy" ? d.v*.1 : d.v) * speed;
+    d.x += Math.sin(d.a)*.4*speed;
+    if (d.y > H+9) d.y = -9; if (d.y < -9) d.y = H+9;
+    bx.globalAlpha = th === "galaxy" ? .4+.5*Math.abs(Math.sin(d.a)) : .65;
+    if (th === "winter") {
+      bx.strokeStyle = "#bff6ff"; bx.beginPath();
+      for (let i=0; i<3; i++) { const a = i*1.047 + d.a*.3, r = d.r*1.8;
+        bx.moveTo(d.x-Math.cos(a)*r, d.y-Math.sin(a)*r); bx.lineTo(d.x+Math.cos(a)*r, d.y+Math.sin(a)*r) }
+      bx.stroke();
+    } else if (th === "brain") {
+      bx.fillStyle = d.r > 2.5 ? "#a8ff1a" : "#d94cff";
+      bx.fillRect(d.x + (Math.random()<.02 ? R(-20,20) : 0), d.y, d.r*(Math.random()<.03 ? 8 : 2), d.r);
+    } else {
+      bx.fillStyle = th === "inferno" ? (d.r>2.5 ? "#ffc23d" : "#ff4b1f") : th === "day" ? "#8fd0ff" : (d.r>3.2 ? "#ffc247" : "#ff9be0");
+      bx.beginPath(); bx.arc(d.x, d.y, th === "day" ? d.r*2 : d.r*.8, 0, 7); bx.fill();
+    }
+  }
+  if (!calm && th === "galaxy") {
+    const p = (performance.now()*speed % 2600)/700;
+    if (p < 1) { const x = W*(.9-p*.7), y = H*(.05+p*.4);
+      bx.globalAlpha = 1-p; bx.strokeStyle = "#ffe3a0"; bx.beginPath(); bx.moveTo(x,y); bx.lineTo(x+90,y-50); bx.stroke() }
+  }
+  if (!calm && phase >= 2) {
+    cx.strokeStyle = th === "day" ? "#0673c4" : "#fff"; cx.globalAlpha = .35; cx.lineWidth = 2;
+    for (let i=0; i<28; i++) {
+      const a = R(0,6.283), m = Math.hypot(W,H)/2, r = m*R(.6,.8);
+      cx.beginPath(); cx.moveTo(W/2+Math.cos(a)*r, H/2+Math.sin(a)*r);
+      cx.lineTo(W/2+Math.cos(a)*m, H/2+Math.sin(a)*m); cx.stroke();
+    }
+    if (performance.now() % 1400 < 110) { // 稲妻
+      cx.globalAlpha = .7; cx.strokeStyle = "#ffe866"; cx.beginPath();
+      let x = performance.now() % 2800 < 1400 ? W*.08 : W*.92; cx.moveTo(x,0);
+      for (let y=30; y<H*.7; y+=30) cx.lineTo(x += R(-25,25), y);
+      cx.stroke();
+    }
+  }
+  cx.globalAlpha = 1;
+  bits = bits.filter(p => p.life-- > 0);
+  for (const p of bits) {
+    p.x += p.vx; p.y += p.vy; p.vy += .06; p.vx *= .99;
+    cx.fillStyle = p.c; cx.fillRect(p.x, p.y, p.s, p.s*.6);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ===== 操作 ===== */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tab) {
+    view = b.dataset.tab;
+    if (view !== "log" && view !== mapId) { mapId = view; test = target = null }
+    render();
+  }
+  if (b.id === "ja" || b.id === "en") { lang = b.id; save("lang",lang); render() }
+  if (b.id === "open") $("#dlg").showModal();
+  if (b.id === "closeNotice") { closedNotices.add(mapId); renderNotice() }
+  if (b.dataset.detail) showInfo(+b.dataset.detail);
+  if (b.id === "copyCode") copy(curMap().code);
+  if (b.dataset.copy) copy(stamp(+b.dataset.copy));
+  if (b.id === "copyAll") copy(curMap().name[L()] + "\n" + events(curMap())
+    .filter(x => x.t*1000 > Date.now()).map(x => `${label(x)}: ${stamp(x.t)}`).join("\n"));
+  if (b.dataset.test) {
+    const s = +b.dataset.test;
+    test = s ? {ms:Date.now()+s*1000, test:true} : null;
+    target = null; lastSec = null; setPhase(0);
+    $("#banner").style.display = "none"; bits = [];
+    view = mapId; $("#dlg").close(); render();
+  }
+});
+$("#banner").onclick = () => $("#banner").style.display = "none";
+$("#theme").value = document.documentElement.dataset.theme = load("theme","winter");
+$("#theme").onchange = e => { document.documentElement.dataset.theme = e.target.value; save("theme",e.target.value) };
+$("#sound").checked = false;
+$("#sound").onchange = e => {
+  if (!e.target.checked) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); tone(880) }
+  catch { e.target.checked = false }
+};
+$("#lead").onchange = e => {
+  lead = +e.target.value; save("lead",lead);
+  try { if (lead && Notification.permission === "default") Notification.requestPermission() } catch {}
+};
+addEventListener("resize", resize);
+resize(); render(); frame();
+setInterval(() => { tick(); renderList(); if (isExpired(curMap().notice)) $("#notice").hidden = true }, 250);
+</script>
+</body>
+</html>
